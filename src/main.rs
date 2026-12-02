@@ -4,6 +4,8 @@ use std::env;
 use std::fs;
 use std::io::Error;
 use std::path::{Path, PathBuf};
+use axum::Router;
+use tower_http::services::{ServeDir, ServeFile};
 
 fn split_post(stem: &str) -> Option<((u32, u32, u32), &str)> {
     let mut parts = stem.splitn(4, '-');
@@ -117,15 +119,7 @@ fn split_file(path: &Path) -> Option<(&str, &str)> {
     Some((filename, extension))
 }
 
-fn main() {
-    let args: Vec<String> = env::args().collect();
-
-    let (input, output) = match args.len() {
-        1 => ("www", "dst"),
-        2 => (args[1].as_str(), "dst"),
-        _ => (args[1].as_str(), args[2].as_str()),
-    };
-
+fn build_site(input: &str, output: &str) {
     for entry in glob(format!("{input}/*").as_str()).expect("failed to read glob pattern") {
         match entry {
             Ok(path) => {
@@ -142,4 +136,24 @@ fn main() {
     if let Err(e) = insert_blog(input, output) {
         eprintln!("insert_blog failed: {e}");
     }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = env::args().collect();
+
+    let input = args.get(1).map(String::as_str).unwrap_or("www");
+    let output = args.get(2).map(String::as_str).unwrap_or("dst");
+
+    build_site(input, output);
+
+    let addr = std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1:8080".into());
+    let app = Router::new()
+        .route_service("/", ServeFile::new("dst/index.xhtml"))
+        .fallback_service(ServeDir::new("dst"));
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    println!("serving dst/ on http://{}", listener.local_addr()?);
+    axum::serve(listener, app).await?;
+
+    Ok(())
 }
