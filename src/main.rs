@@ -1,10 +1,10 @@
+use axum::Router;
 use glob::glob;
 use pulldown_cmark::{Options, Parser, html};
 use std::env;
 use std::fs;
 use std::io::Error;
 use std::path::{Path, PathBuf};
-use axum::Router;
 use tower_http::services::{ServeDir, ServeFile};
 
 fn split_post(stem: &str) -> Option<((u32, u32, u32), &str)> {
@@ -119,33 +119,28 @@ fn split_file(path: &Path) -> Option<(&str, &str)> {
     Some((filename, extension))
 }
 
-fn build_site(input: &str, output: &str) {
+fn build_site(input: &str, output: &str) -> Result<(), Error> {
     for entry in glob(format!("{input}/*").as_str()).expect("failed to read glob pattern") {
-        match entry {
-            Ok(path) => {
-                if let Some((filename, extension)) = split_file(&path) {
-                    if let Err(e) = sort_file(filename, extension, input, output) {
-                        eprintln!("failed to process {filename}.{extension}: {e}");
-                    };
-                }
-            }
-            Err(e) => println!("{:?}", e),
+        let path = entry?;
+
+        if let Some((filename, extension)) = split_file(&path) {
+            sort_file(filename, extension, input, output)?;
         }
     }
 
-    if let Err(e) = insert_blog(input, output) {
-        eprintln!("insert_blog failed: {e}");
-    }
+    insert_blog(input, output)?;
+
+    Ok(())
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<(), Error> {
     let args: Vec<String> = env::args().collect();
 
     let input = args.get(1).map(String::as_str).unwrap_or("www");
     let output = args.get(2).map(String::as_str).unwrap_or("dst");
 
-    build_site(input, output);
+    build_site(input, output)?;
 
     let addr = std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1:8080".into());
     let app = Router::new()
