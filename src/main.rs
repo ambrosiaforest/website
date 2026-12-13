@@ -1,6 +1,5 @@
 use axum::Router;
-use glob::glob;
-use pulldown_cmark::{Options, Parser, html};
+use pulldown_cmark::{html, Options, Parser};
 use std::env;
 use std::fs;
 use std::io::Error;
@@ -54,7 +53,7 @@ fn create_md(filename: &str, input: &str, output: &str) -> Result<(), Error> {
     let input_dir = PathBuf::from(input);
     let output_dir = PathBuf::from(output);
 
-    std::fs::create_dir_all(&output_dir)?;
+    fs::create_dir_all(&output_dir)?;
 
     let header = fs::read_to_string(input_dir.join("_header.xhtml"))?;
     let footer = fs::read_to_string(input_dir.join("_footer.xhtml"))?;
@@ -77,7 +76,7 @@ fn create_file(filename: &str, extension: &str, input: &str, output: &str) -> Re
     let input_dir = PathBuf::from(input);
     let output_dir = PathBuf::from(output);
 
-    std::fs::create_dir_all(&output_dir)?;
+    fs::create_dir_all(&output_dir)?;
 
     let input_path = input_dir.join(format!("{filename}.{extension}"));
     let output_path = output_dir.join(format!("{filename}.{extension}"));
@@ -91,7 +90,7 @@ fn create_xhtml(filename: &str, input: &str, output: &str) -> Result<(), Error> 
     let input_dir = PathBuf::from(input);
     let output_dir = PathBuf::from(output);
 
-    std::fs::create_dir_all(&output_dir)?;
+    fs::create_dir_all(&output_dir)?;
 
     let header = fs::read_to_string(input_dir.join("_header.xhtml"))?;
     let footer = fs::read_to_string(input_dir.join("_footer.xhtml"))?;
@@ -120,8 +119,8 @@ fn split_file(path: &Path) -> Option<(&str, &str)> {
 }
 
 fn build_site(input: &str, output: &str) -> Result<(), Error> {
-    for entry in glob(format!("{input}/*").as_str()).expect("failed to read glob pattern") {
-        let path = entry?;
+    for entry in fs::read_dir(input)? {
+        let path = entry?.path();
 
         if let Some((filename, extension)) = split_file(&path) {
             sort_file(filename, extension, input, output)?;
