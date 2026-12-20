@@ -143,10 +143,10 @@ async fn main() -> Result<(), Error> {
 
     let addr = std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1:8080".into());
     let app = Router::new()
-        .route_service("/", ServeFile::new("dst/index.xhtml"))
-        .fallback_service(ServeDir::new("dst"));
+        .route_service("/", ServeFile::new(format!("{output}/index.xhtml")))
+        .fallback_service(ServeDir::new(output));
     let listener = tokio::net::TcpListener::bind(&addr).await?;
-    println!("serving dst/ on http://{}", listener.local_addr()?);
+    println!("serving {output} on http://{}", listener.local_addr()?);
     axum::serve(listener, app).await?;
 
     Ok(())
