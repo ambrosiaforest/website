@@ -50,7 +50,7 @@ fn insert_blog(input: &str, output: &str) -> Result<(), Error> {
     let mut list = String::new();
     for ((y, m, d), stem, title) in &posts {
         list.push_str(&format!(
-            "{tab}<li>{y}-{m:02}-{d:02} <a href=\"{stem}.xhtml\">{title}</a></li>\n"
+            "\n{tab}<li>{y}-{m:02}-{d:02} <a href=\"{stem}.xhtml\">{title}</a></li>"
         ));
     }
 
@@ -144,6 +144,13 @@ fn split_file(path: &Path) -> Option<(&str, &str)> {
 fn build_dir(root: &str, input: &str, output: &str) -> Result<(), Error> {
     for entry in fs::read_dir(input)? {
         let path = entry?.path();
+
+        if path
+            .file_name()
+            .is_some_and(|n| n == "_header.xhtml" || n == "_footer.xhtml")
+        {
+            continue;
+        }
 
         if path.is_dir() {
             if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
