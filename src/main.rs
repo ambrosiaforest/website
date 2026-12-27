@@ -15,31 +15,42 @@ fn split_post(stem: &str) -> Option<((u32, u32, u32), &str)> {
     Some(((y, m, d), title))
 }
 
+fn collect_posts(
+    dir: &Path,
+    prefix: &str,
+    posts: &mut Vec<((u32, u32, u32), String, String)>,
+) -> Result<(), Error> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+
+        if path.is_dir() {
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                collect_posts(&path, &format!("{prefix}{name}/"), posts)?;
+            }
+        } else if let Some((stem, "md")) = split_file(&path) {
+            if let Some((date, title)) = split_post(stem) {
+                posts.push((date, format!("{prefix}{stem}"), title.replace('-', " ")));
+            }
+        }
+    }
+
+    Ok(())
+}
+
 fn insert_blog(input: &str, output: &str) -> Result<(), Error> {
     let input_dir = PathBuf::from(input);
     let index_path = PathBuf::from(output).join("index.xhtml");
+    let tab = "                    ";
 
     let mut posts = Vec::new();
-    for entry in fs::read_dir(&input_dir)? {
-        let path = entry?.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
-            continue;
-        }
-
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        if let Some((date, title)) = split_post(stem) {
-            posts.push((date, stem.to_string(), title.replace('-', " ")));
-        }
-    }
+    collect_posts(&input_dir, "", &mut posts)?;
 
     posts.sort_by(|a, b| b.0.cmp(&a.0));
 
     let mut list = String::new();
     for ((y, m, d), stem, title) in &posts {
         list.push_str(&format!(
-            "<li>{y}-{m:02}-{d:02} <a href=\"{stem}.xhtml\">{title}</a></li>\n"
+            "{tab}<li>{y}-{m:02}-{d:02} <a href=\"{stem}.xhtml\">{title}</a></li>\n"
         ));
     }
 
@@ -49,14 +60,17 @@ fn insert_blog(input: &str, output: &str) -> Result<(), Error> {
     Ok(())
 }
 
-fn create_md(filename: &str, input: &str, output: &str) -> Result<(), Error> {
+fn create_md(filename: &str, root: &str, input: &str, output: &str) -> Result<(), Error> {
     let input_dir = PathBuf::from(input);
     let output_dir = PathBuf::from(output);
 
     fs::create_dir_all(&output_dir)?;
 
-    let header = fs::read_to_string(input_dir.join("_header.xhtml"))?;
-    let footer = fs::read_to_string(input_dir.join("_footer.xhtml"))?;
+    //let header = fs::read_to_string(input_dir.join("_header.xhtml"))?;
+    //let footer = fs::read_to_string(input_dir.join("_footer.xhtml"))?;
+    let header = fs::read_to_string(Path::new(root).join("_header.xhtml"))?;
+    let footer = fs::read_to_string(Path::new(root).join("_footer.xhtml"))?;
+
     let markdown = fs::read_to_string(input_dir.join(format!("{filename}.md")))?;
 
     let options = Options::empty();
@@ -86,14 +100,17 @@ fn create_file(filename: &str, extension: &str, input: &str, output: &str) -> Re
     Ok(())
 }
 
-fn create_xhtml(filename: &str, input: &str, output: &str) -> Result<(), Error> {
+fn create_xhtml(filename: &str, root: &str, input: &str, output: &str) -> Result<(), Error> {
     let input_dir = PathBuf::from(input);
     let output_dir = PathBuf::from(output);
 
     fs::create_dir_all(&output_dir)?;
 
-    let header = fs::read_to_string(input_dir.join("_header.xhtml"))?;
-    let footer = fs::read_to_string(input_dir.join("_footer.xhtml"))?;
+    //let header = fs::read_to_string(input_dir.join("_header.xhtml"))?;
+    //let footer = fs::read_to_string(input_dir.join("_footer.xhtml"))?;
+    let header = fs::read_to_string(Path::new(root).join("_header.xhtml"))?;
+    let footer = fs::read_to_string(Path::new(root).join("_footer.xhtml"))?;
+
     let body = fs::read_to_string(input_dir.join(format!("{filename}.xhtml")))?;
 
     let output_path = output_dir.join(format!("{filename}.xhtml"));
@@ -103,10 +120,16 @@ fn create_xhtml(filename: &str, input: &str, output: &str) -> Result<(), Error> 
     Ok(())
 }
 
-fn sort_file(filename: &str, extension: &str, input: &str, output: &str) -> Result<(), Error> {
+fn sort_file(
+    filename: &str,
+    extension: &str,
+    root: &str,
+    input: &str,
+    output: &str,
+) -> Result<(), Error> {
     match extension {
-        "xhtml" => create_xhtml(filename, input, output),
-        "md" => create_md(filename, input, output),
+        "xhtml" => create_xhtml(filename, root, input, output),
+        "md" => create_md(filename, root, input, output),
         _ => create_file(filename, extension, input, output),
     }
 }
@@ -118,18 +141,37 @@ fn split_file(path: &Path) -> Option<(&str, &str)> {
     Some((filename, extension))
 }
 
-fn build_site(input: &str, output: &str) -> Result<(), Error> {
+fn build_dir(root: &str, input: &str, output: &str) -> Result<(), Error> {
     for entry in fs::read_dir(input)? {
         let path = entry?.path();
 
-        if let Some((filename, extension)) = split_file(&path) {
-            sort_file(filename, extension, input, output)?;
+        if path.is_dir() {
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                build_dir(
+                    root,
+                    &format!("{input}/{name}"),
+                    &format!("{output}/{name}"),
+                )?;
+            }
+        } else if let Some((filename, extension)) = split_file(&path) {
+            sort_file(filename, extension, root, input, output)?
         }
     }
 
-    insert_blog(input, output)?;
-
     Ok(())
+}
+
+fn build_site(input: &str, output: &str) -> Result<(), Error> {
+    build_dir(input, input, output)?;
+    insert_blog(input, output)?;
+    Ok(())
+}
+
+fn clear_dir(dir: &Path) -> Result<(), Error> {
+    if dir.exists() {
+        fs::remove_dir_all(dir)?;
+    }
+    fs::create_dir_all(dir)
 }
 
 #[tokio::main]
@@ -138,6 +180,8 @@ async fn main() -> Result<(), Error> {
 
     let input = args.get(1).map(String::as_str).unwrap_or("www");
     let output = args.get(2).map(String::as_str).unwrap_or("dst");
+
+    clear_dir(Path::new(output))?;
 
     build_site(input, output)?;
 

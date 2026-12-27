@@ -5,11 +5,11 @@
 @font-face {
     font-display: swap;
     font-family: undefined;
-    src: url("undefined-medium.woff2");
+    src: url("/undefined-medium.woff2");
 }
 
 html, body {
-    background: url("bg.gif") no-repeat center fixed;
+    background: url("/imgs/bg.gif") no-repeat center fixed;
     image-rendering: pixelated;
     background-size: cover;
     margin: 0;
