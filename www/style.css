@@ -47,12 +47,7 @@ img {
     margin-right: auto;
 }
 
-#quote {
-    margin-left: 2em;
-    color: #FF79C6;
-}
-
-.footer {
+footer {
 	flex-shrink: 0;
 	text-align: center;
 }
@@ -89,7 +84,7 @@ img {
 	color: #BD93F9;
 }
 
-.group {
+.buttons {
   white-space: nowrap;
   overflow: auto;
 }
